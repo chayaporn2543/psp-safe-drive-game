@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PSP Safe Drive Relay: ขับปลอดภัย ถึงบ้านอุ่นใจ ยกแผนก</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #131d33;
+      --panel-2: #1b2844;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --road: #1e293b;
+      --line: #eab308;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: rgba(15, 23, 42, 0.95);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { font-weight: 800; font-size: 15px; letter-spacing: 0.2px; }
+    .brand span { color: var(--accent); }
+    .tabs { display: flex; gap: 6px; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      color: var(--text);
+      background: var(--panel-2);
+    }
+    button.primary { background: var(--accent); color: #061322; }
+    button.good { background: var(--good); color: #052e16; }
+    button.warn { background: var(--warn); color: #271600; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 12px;
+      display: grid;
+      gap: 12px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .hidden { display: none !important; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: #0c1526;
+      color: var(--text);
+      font-size: 15px;
+    }
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .hud > div {
+      background: var(--panel-2);
+      border-radius: 10px;
+      padding: 7px 4px;
+      font-size: 12px;
+    }
+    .hud strong { display: block; font-size: 15px; color: var(--accent); }
+    .game-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.14);
+      background: var(--road);
+      touch-action: none;
+    }
+    canvas { display: block; width: 100%; height: auto; }
+    .controls {
+      max-width: 440px;
+      margin: 10px auto 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+    .controls button { padding: 14px 8px; font-size: 16px; }
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 50;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 500px;
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    .choices { display: grid; gap: 8px; margin-top: 12px; }
+    .choices button { text-align: left; padding: 12px; line-height: 1.35; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; }
+    th { color: var(--muted); font-size: 12px; }
+    .dept-bar-wrap { margin: 8px 0; }
+    .dept-bar-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .dept-bar { height: 10px; border-radius: 999px; background: #0c1526; overflow: hidden; }
+    .dept-bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--good), var(--accent)); }
+    .status-note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">PSP Safe Drive Relay <span>ยกแผนก</span></div>
+    <div class="tabs">
+      <button id="tabGame" class="primary" type="button">เล่นเกม</button>
+      <button id="tabTv" type="button">TV Ranking Board</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- หน้าล็อกอินและเล่นเกม -->
+    <section id="gameView">
+      <div id="loginCard" class="card">
+        <h2 style="margin:0 0 6px;">ขับปลอดภัย ถึงบ้านอุ่นใจ ยกแผนก</h2>
+        <p class="status-note" style="margin:0 0 12px;">
+          ระยะทาง 1,000 ม. • 5 ด่านคำถาม (สุ่มจาก 20 ข้อ) • ชนได้สูงสุด 3 ครั้ง (เกิน 3 ครั้งแพ้ทันที) • สูตรเวลาสุทธิ = เวลาจริง + (ชน × 5 วิ) − (ตอบถูก × 3 วิ)
+        </p>
+        <div class="grid-2">
+          <div>
+            <label for="empCode">รหัสพนักงาน (ตัวพิมพ์ใหญ่อัตโนมัติ)</label>
+            <input id="empCode" type="text" placeholder="เช่น PSP001" maxlength="20" style="text-transform: uppercase;" autocomplete="off" required />
+          </div>
+          <div>
+            <label for="department">แผนก (พิมพ์เอง • ตัวพิมพ์ใหญ่อัตโนมัติ)</label>
+            <input id="department" type="text" placeholder="เช่น PRODUCTION, QA, HR, SHE" maxlength="30" style="text-transform: uppercase;" autocomplete="off" required />
+          </div>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="startBtn" class="primary" type="button">เริ่มขับ (1,000 ม.)</button>
+        </div>
+        <div id="syncStatus" class="status-note">กำลังเชื่อมต่อ Firebase Realtime Database...</div>
+      </div>
+
+      <div id="playCard" class="card hidden">
+        <div class="hud">
+          <div>ระยะ<strong id="hudDist">0/1000m</strong></div>
+          <div>เวลา<strong id="hudTime">0.0s</strong></div>
+          <div>ชน<strong id="hudHit">0/3</strong></div>
+          <div>ถูก<strong id="hudQuiz">0/5</strong></div>
+          <div>โล่<strong id="hudShield">0</strong></div>
+        </div>
+
+        <div class="game-wrap">
+          <canvas id="roadCanvas" width="400" height="560"></canvas>
+        </div>
+
+        <div class="controls">
+          <button id="btnLeft" type="button">◀ ซ้าย</button>
+          <button id="btnBrake" class="warn" type="button">เบรก</button>
+          <button id="btnRight" type="button">ขวา ▶</button>
+        </div>
+      </div>
+
+      <div id="resultCard" class="card hidden">
+        <h2 id="resultTitle" style="margin:0 0 8px;">สรุปผลการขับขี่</h2>
+        <div id="resultSummary" style="line-height:1.7;"></div>
+        <div id="saveStatus" class="status-note"></div>
+        <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="playAgainBtn" class="primary" type="button">เล่นอีกครั้ง</button>
+          <button id="goTvBtn" type="button">ดู TV Ranking Board</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- หน้าจอ TV Ranking Board -->
+    <section id="tvView" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <h2 style="margin:0;">TV Ranking Board — PSP Safe Drive Relay</h2>
+          <div class="status-note">อัปเดตสดจาก Firebase Realtime Database (เรียงตามเวลาสุทธิน้อยที่สุด)</div>
+        </div>
+        <div id="tvCount" class="status-note">0 คน</div>
+      </div>
+
+      <h3 style="margin:14px 0 6px;">ค่าเฉลี่ยเวลาสุทธิรายแผนก</h3>
+      <div id="deptBars"></div>
+
+      <h3 style="margin:16px 0 6px;">อันดับบุคคล (Top 30)</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>รหัสพนักงาน</th>
+              <th>แผนก</th>
+              <th>เวลาสุทธิ</th>
+              <th>ชน</th>
+              <th>ถูก</th>
+            </tr>
+          </thead>
+          <tbody id="rankBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- หน้าต่างคำถาม Checkpoint -->
+  <div id="quizModal" class="modal hidden">
+    <div class="modal-box">
+      <div id="quizMeta" class="status-note">Checkpoint</div>
+      <h3 id="quizText" style="margin:6px 0 0; line-height:1.45;"></h3>
+      <div id="quizChoices" class="choices"></div>
+      <div id="quizFeedback" class="status-note" style="margin-top:10px; font-size:14px;"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue, query, orderByChild, limitToFirst }
+      from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAGPtj8K_A52Pc89aPiqa62i-2lANxpmxo",
+      authDomain: "happy-new-yaer.firebaseapp.com",
+      databaseURL: "https://happy-new-yaer-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "happy-new-yaer",
+      storageBucket: "happy-new-yaer.firebasestorage.app",
+      messagingSenderId: "560395611428",
+      appId: "1:560395611428:web:131bed42e3c76f8aab57b1",
+      measurementId: "G-MKKTJWB57D"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    window.saveScoreToFirebase = async function(payload) {
+      const cleanCode = String(payload.employeeCode || "").trim().toUpperCase();
+      const cleanDept = String(payload.department || "").trim().toUpperCase();
+      await set(ref(db, `leaderboard/${cleanCode}`), {
+        employeeCode: cleanCode,
+        department: cleanDept,
+        netTimeSec: payload.netTimeSec,
+        collisions: payload.collisions,
+        correctAnswers: payload.correctAnswers,
+        updatedAt: Date.now()
+      });
+    };
+
+    window.subscribeRankingFromFirebase = function(callback, onError) {
+      const q = query(ref(db, "leaderboard"), orderByChild("netTimeSec"), limitToFirst(100));
+      return onValue(q, (snap) => {
+        const rows = [];
+        snap.forEach((child) => rows.push(child.val()));
+        rows.sort((a, b) => Number(a.netTimeSec) - Number(b.netTimeSec));
+        callback(rows);
+      }, (err) => {
+        if (onError) onError(err);
+      });
+    };
+
+    window.dispatchEvent(new Event("firebase-ready"));
+  </script>
+
+  <script>
+    const MAX_COLLISIONS = 3; // ชนได้สูงสุด 3 ครั้ง (ครั้งที่ 4 แพ้ทันที)
+
+    const QUESTION_BANK = [
+      { q: "ก่อนออกเดินทางไกลช่วงปีใหม่ควรทำอะไร", choices: ["ก. ลมยาง เบรก และระดับของเหลว", "ข. แต่งรถและทำสีรถให้สวย อวดข้างบ้าน", "ค. ตรวจสอบเครื่องเสียง ต้องดังกระหึ่ม"], ans: 0, why: "ระบบเบรก ยาง และของเหลวมีผลโดยตรงต่อการหยุดรถ" },
+      { q: "การคาดเข็มขัดนิรภัยช่วยลดความเสี่ยงได้อย่างไร", choices: ["ก. ทำให้ขับได้เร็วขึ้น", "ข. ลดแรงกระแทกและกันกระเด็นออกนอกรถ", "ค. ใช้เฉพาะเวลาขึ้นทางด่วน"], ans: 1, why: "ช่วยยึดผู้ขับขี่และผู้โดยสารให้อยู่กับที่เมื่อเกิดการชน" },
+      { q: "หากต้องเดินทางไกลหลังเลิกงาน ควรจัดการเรื่องความง่วงอย่างไร", choices: ["ก. ดื่มกาแฟแล้วฝืนขับต่อ", "ข. จอดพักในจุดปลอดภัย 15–20 นาที หรือเปลี่ยนคนขับ", "ค. เปิดกระจกสุดแล้วเร่งความเร็ว"], ans: 1, why: "การพักสั้น ๆ หรือสลับคนขับช่วยฟื้นฟูสมาธิได้ดีกว่า" },
+      { q: "ระยะห่างที่เหมาะสมจากรถคันหน้าควรพิจารณาจากอะไร", choices: ["ก. ความเร็วและสภาพถนน", "ข. สีของรถคันหน้า", "ค. ยี่ห้อรถ"], ans: 0, why: "ยิ่งขับเร็วหรือถนนลื่น ยิ่งต้องใช้ระยะเบรกมากขึ้น" },
+      { q: "อุบัติเหตุจากเมาแล้วขับมักรุนแรงกว่าปกติเพราะเหตุใด", choices: ["ก. แอลกอฮอล์ทำให้มองเห็นทางสว่างขึ้น", "ข. การตอบสนองช้าลง กะระยะผิด และเสียการควบคุมรถ", "ค. ช่วยให้เบรกได้สั้นลง"], ans: 1, why: "แอลกอฮอล์กดประสาท ทำให้ตัดสินใจพลาดและชนความเร็วสูง" },
+      { q: "ข้อใดคือพฤติกรรมเสี่ยงสูงสุดในช่วงเฉลิมฉลองปีใหม่", choices: ["ก. ดื่มแล้วขับ", "ข. เปิดระบบนำทาง", "ค. แวะปั๊มน้ำมันบ่อย"], ans: 0, why: "แอลกอฮอล์ลดการประสานงานของสายตาและการตัดสินใจ" },
+      { q: "การใช้โทรศัพท์มือถือขณะขับรถส่งผลอย่างไร", choices: ["ก. เพิ่มสมาธิในการดูเส้นทาง", "ข. เพิ่มระยะเบรกและพลาดสัญญาณเตือน", "ค. ไม่มีผลหากเปิดสปีกเกอร์โฟน"], ans: 1, why: "แบ่งสมาธิทั้งสายตา ความคิด และการควบคุมรถ" },
+      { q: "เมื่อเห็นสัญญาณไฟจราจรเปลี่ยนเป็นไฟเหลืองข้างหน้า ควรทำอย่างไร", choices: ["ก. เหยียบคันเร่งส่งให้พ้นแยก", "ข. ชะลอและเตรียมหยุดอย่างปลอดภัย", "ค. บีบแตรค้าง"], ans: 1, why: "ไฟเหลืองคือสัญญาณเตือนให้เตรียมหยุด" },
+      { q: "จุดบอด (Blind Spot) ของรถบรรทุกหรือรถขนาดใหญ่ อยู่บริเวณใด", choices: ["ก. ด้านข้างและด้านหลังที่กระจกมองไม่เห็น", "ข. เฉพาะหน้ารถฝั่งคนขับ", "ค. บนหลังคารถ"], ans: 0, why: "รถใหญ่จะมองไม่เห็นรถเล็กในมุมอับเหล่านี้" },
+      { q: "การขับขี่ในเขตชุมชนหรือจุดที่มีคนเดินข้ามถนน ควรคุมความเร็วอย่างไร", choices: ["ก. ใช้ความเร็วคงที่ตามทางหลวง", "ข. ลดความเร็วและพร้อมหยุดเสมอ", "ค. แซงซ้ายเพื่อเปิดทาง"], ans: 1, why: "มีโอกาสเกิดเหตุกะทันหันจากคนข้ามหรือรถออกจากซอย" },
+      { q: "หากรถเกิดอาการลื่นไถลบนถนนลื่น สิ่งที่ควรเลี่ยงคืออะไร", choices: ["ก. หักพวงมาลัยแรงสวนทางทันที", "ข. ตั้งสติและประคองพวงมาลัย", "ค. ลดการใช้คันเร่งกะทันหัน"], ans: 0, why: "การหักเลี้ยวกระทันหันอาจทำให้รถหมุนหรือเสียหลัก" },
+      { q: "ก่อนเปลี่ยนเลนหรือเลี้ยว ควรทำสิ่งใดเสมอ", choices: ["ก. เปิดไฟเลี้ยวก่อนล่วงหน้าและเช็กกระจก/มุมอับ", "ข. เปิดไฟเลี้ยวพร้อมหักพวงมาลัยทันที", "ค. กะพริบไฟสูง 1 ครั้ง"], ans: 0, why: "ให้สัญญาณล่วงหน้าเพื่อให้รถรอบข้างคาดเดาทิศทางได้" },
+      { q: "การนั่งท้ายรถกระบะในช่วงเทศกาล มีข้อควรระวังอย่างไร", choices: ["ก. นั่งได้ตามปกติไม่มีข้อจำกัด", "ข. เสี่ยงตกหรือกระเด็นเมื่อเบรก/เลี้ยว และควรปฏิบัติตามกฎหมาย", "ค. ให้ยืนเกาะขอบกระบะเพื่อทรงตัว"], ans: 1, why: "ไม่มีเข็มขัดนิรภัยและโครงสร้างป้องกันแรงกระแทก" },
+      { q: "เมื่อขับผ่านแนวก่อสร้างหรือกรวยจราจร ควรทำอย่างไร", choices: ["ก. แซงแทรกเข้าเลนก่อนถึงจุดบีบ", "ข. ชะลอความเร็วและผสานเลนตามจังหวะ", "ค. ขับชิดกรวยให้มากที่สุด"], ans: 1, why: "ลดความเสี่ยงการเฉี่ยวชนเจ้าหน้าที่และอุปกรณ์" },
+      { q: "เป้าหมายหลักของแคมเปญขับขี่ปลอดภัยช่วงปีใหม่คืออะไร", choices: ["ก. ทำเวลาให้เร็วที่สุด", "ข. กลับถึงบ้านอย่างปลอดภัยครบทุกคน", "ค. แซงให้ได้มากที่สุด"], ans: 1, why: "ความปลอดภัยและชีวิตสำคัญกว่าการทำเวลา" },
+      { q: "การขับขี่มอเตอร์ไซค์อย่างปลอดภัยควรปฏิบัติอย่างไร", choices: ["ก. แทรกกลางระหว่างรถใหญ่ที่กำลังเคลื่อนที่", "ข. ใช้ความเร็วเหมาะสม เปิดไฟหน้า และเว้นระยะเบรก", "ค. ปิดไฟหน้าเพื่อประหยัดแบตเตอรี่"], ans: 1, why: "การมองเห็นและระยะเบรกสำคัญมากสำหรับรถจักรยานยนต์" },
+      { q: "การซ้อนท้ายรถมอเตอร์ไซค์ให้ปลอดภัยควรคำนึงถึงสิ่งใด", choices: ["ก. นั่งหันข้างและปล่อยมือได้ถ้าทางตรง", "ข. นั่งคร่อมตรง เกาะเอว/จับที่จับมั่นคง และไม่ซ้อนเกินจำนวนที่กำหนด", "ค. ยืนบนพักเท้าเมื่อรถชะลอ"], ans: 1, why: "ช่วยรักษาจุดศูนย์ถ่วงของรถขณะเลี้ยวหรือเบรก" },
+      { q: "การสวมหมวกนิรภัยที่ถูกต้องมีประโยชน์อย่างไร", choices: ["ก. กันลมเย็นได้เท่านั้น", "ข. รัดสายคางพอดี เลือกขนาดตรงศีรษะ เพื่อลดการบาดเจ็บรุนแรงที่ศีรษะ", "ค. ใส่เฉพาะเวลาออกนอกซอย"], ans: 1, why: "หมวกที่หลวมหรือไม่ได้รัดสายคางอาจหลุดเมื่อเกิดอุบัติเหตุ" },
+      { q: "การขับขี่ย้อนศรแม้เพียงระยะสั้น ๆ มีความเสี่ยงอย่างไร", choices: ["ก. ประหยัดน้ำมันขึ้นชัดเจน", "ข. เสี่ยงชนประสานงากับรถที่วิ่งมาตามปกติซึ่งไม่ทันตั้งตัว", "ค. ทำให้ถึงที่หมายเร็วขึ้นเสมอ"], ans: 1, why: "การชนประสานงารุนแรงถึงแก่ชีวิตมากที่สุด" },
+      { q: "หากมีเพื่อนร่วมงานดื่มแอลกอฮอล์แล้วจะขี่มอเตอร์ไซค์กลับบ้าน ควรทำอย่างไร", choices: ["ก. ปล่อยให้ไปเองเพราะทางใกล้", "ข. ห้ามขับขี่ จัดรถรับส่ง/เรียกรถแทน และให้เพื่อนช่วยดูแล", "ค. ให้ดื่มน้ำอัดลม 1 แก้วแล้วค่อยขี่"], ans: 1, why: "การยับยั้งตั้งแต่ต้นทางช่วยป้องกันอุบัติเหตุได้จริง" }
+    ];
+
+    const CHECKPOINTS = [200, 400, 600, 800, 1000];
+    const canvas = document.getElementById("roadCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const ui = {
+      tabGame: document.getElementById("tabGame"),
+      tabTv: document.getElementById("tabTv"),
+      gameView: document.getElementById("gameView"),
+      tvView: document.getElementById("tvView"),
+      loginCard: document.getElementById("loginCard"),
+      playCard: document.getElementById("playCard"),
+      resultCard: document.getElementById("resultCard"),
+      resultTitle: document.getElementById("resultTitle"),
+      empCode: document.getElementById("empCode"),
+      department: document.getElementById("department"),
+      startBtn: document.getElementById("startBtn"),
+      syncStatus: document.getElementById("syncStatus"),
+      hudDist: document.getElementById("hudDist"),
+      hudTime: document.getElementById("hudTime"),
+      hudHit: document.getElementById("hudHit"),
+      hudQuiz: document.getElementById("hudQuiz"),
+      hudShield: document.getElementById("hudShield"),
+      resultSummary: document.getElementById("resultSummary"),
+      saveStatus: document.getElementById("saveStatus"),
+      playAgainBtn: document.getElementById("playAgainBtn"),
+      goTvBtn: document.getElementById("goTvBtn"),
+      quizModal: document.getElementById("quizModal"),
+      quizMeta: document.getElementById("quizMeta"),
+      quizText: document.getElementById("quizText"),
+      quizChoices: document.getElementById("quizChoices"),
+      quizFeedback: document.getElementById("quizFeedback"),
+      deptBars: document.getElementById("deptBars"),
+      rankBody: document.getElementById("rankBody"),
+      tvCount: document.getElementById("tvCount")
+    };
+
+    function bindUppercaseInput(el) {
+      el.addEventListener("input", () => {
+        const pos = el.selectionStart;
+        const upper = el.value.toUpperCase();
+        if (el.value !== upper) {
+          el.value = upper;
+          if (typeof pos === "number") el.setSelectionRange(pos, pos);
+        }
+      });
+    }
+    bindUppercaseInput(ui.empCode);
+    bindUppercaseInput(ui.department);
+
+    let state = null;
+    let rafId = null;
+    let lastTs = 0;
+
+    function showTab(tab) {
+      const isTv = tab === "tv";
+      ui.tvView.classList.toggle("hidden", !isTv);
+      ui.gameView.classList.toggle("hidden", isTv);
+      ui.tabTv.classList.toggle("primary", isTv);
+      ui.tabGame.classList.toggle("primary", !isTv);
+    }
+    ui.tabGame.onclick = () => showTab("game");
+    ui.tabTv.onclick = () => showTab("tv");
+    ui.goTvBtn.onclick = () => showTab("tv");
+
+    function pickRandomQuestions(count) {
+      const copy = [...QUESTION_BANK];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, count);
+    }
+
+    function startGame() {
+      const empCode = ui.empCode.value.trim().toUpperCase();
+      const department = ui.department.value.trim().toUpperCase();
+      if (!empCode || !department) {
+        alert("กรุณากรอกรหัสพนักงานและชื่อแผนกให้ครบครับ");
+        (!empCode ? ui.empCode : ui.department).focus();
+        return;
+      }
+      ui.empCode.value = empCode;
+      ui.department.value = department;
+
+      state = {
+        empCode,
+        department,
+        lane: 1,
+        dist: 0,
+        elapsed: 0,
+        collisions: 0,
+        correct: 0,
+        shields: 1,
+        boostTimer: 0,
+        brake: false,
+        invuln: 0,
+        paused: false,
+        checkpointIdx: 0,
+        questions: pickRandomQuestions(5),
+        obstacles: [],
+        spawnTimer: 0,
+        stripeOffset: 0,
+        submitted: false
+      };
+      ui.loginCard.classList.add("hidden");
+      ui.resultCard.classList.add("hidden");
+      ui.playCard.classList.remove("hidden");
+      ui.hudHit.textContent = `0/${MAX_COLLISIONS}`;
+      lastTs = performance.now();
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function shiftLane(delta) {
+      if (!state || state.paused) return;
+      state.lane = Math.max(0, Math.min(2, state.lane + delta));
+    }
+
+    document.getElementById("btnLeft").onclick = () => shiftLane(-1);
+    document.getElementById("btnRight").onclick = () => shiftLane(1);
+    const btnBrake = document.getElementById("btnBrake");
+    btnBrake.onpointerdown = () => { if (state) state.brake = true; };
+    btnBrake.onpointerup = btnBrake.onpointerleave = () => { if (state) state.brake = false; };
+
+    window.addEventListener("keydown", (e) => {
+      if (!state || state.paused) return;
+      if (e.key === "ArrowLeft" || e.key === "a") shiftLane(-1);
+      if (e.key === "ArrowRight" || e.key === "d") shiftLane(1);
+      if (e.key === "ArrowDown" || e.key === "s") state.brake = true;
+    });
+    window.addEventListener("keyup", (e) => {
+      if (!state) return;
+      if (e.key === "ArrowDown" || e.key === "s") state.brake = false;
+    });
+
+    let touchStartX = null;
+    canvas.addEventListener("touchstart", (e) => { touchStartX = e.touches[0].clientX; }, { passive: true });
+    canvas.addEventListener("touchend", (e) => {
+      if (touchStartX === null) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 28) shiftLane(dx < 0 ? -1 : 1);
+      touchStartX = null;
+    }, { passive: true });
+
+    function openCheckpointQuiz() {
+      state.paused = true;
+      const qIdx = state.checkpointIdx;
+      const item = state.questions[qIdx];
+      ui.quizMeta.textContent = `Checkpoint ${qIdx + 1}/5 (${CHECKPOINTS[qIdx]} ม.)`;
+      ui.quizText.textContent = item.q;
+      ui.quizFeedback.textContent = "";
+      ui.quizChoices.innerHTML = "";
+
+      item.choices.forEach((label, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = label;
+        btn.onclick = () => {
+          ui.quizChoices.querySelectorAll("button").forEach(b => b.disabled = true);
+          if (idx === item.ans) {
+            state.correct += 1;
+            state.shields += 1;
+            state.boostTimer = 2.5;
+            ui.quizFeedback.style.color = "var(--good)";
+            ui.quizFeedback.textContent = `ถูกต้อง! -3 วิ, ได้โล่ +1 และ Boost — ${item.why}`;
+          } else {
+            state.elapsed += 3;
+            ui.quizFeedback.style.color = "var(--bad)";
+            ui.quizFeedback.textContent = `ยังไม่ถูก (ติดไฟแดง +3 วิ) — ${item.why}`;
+          }
+          setTimeout(() => {
+            ui.quizModal.classList.add("hidden");
+            state.checkpointIdx += 1;
+            state.paused = false;
+            lastTs = performance.now();
+            if (state.dist >= 1000) finishGame();
+          }, 1250);
+        };
+        ui.quizChoices.appendChild(btn);
+      });
+
+      ui.quizModal.classList.remove("hidden");
+    }
+
+    function gameOver() {
+      cancelAnimationFrame(rafId);
+      state.paused = true;
+      ui.playCard.classList.add("hidden");
+      ui.resultCard.classList.remove("hidden");
+      ui.resultTitle.style.color = "var(--bad)";
+      ui.resultTitle.textContent = "แพ้! ชนเกิน 3 ครั้ง (Game Over)";
+      ui.resultSummary.innerHTML = `
+        รหัสพนักงาน: <strong>${state.empCode}</strong> (${state.department})<br>
+        คุณขับชนสิ่งกีดขวางไปแล้ว <strong style="color:var(--bad);">${state.collisions} ครั้ง</strong> (เกินเกณฑ์ ${MAX_COLLISIONS} ครั้ง)<br>
+        ระยะทางที่ทำได้: <strong>${Math.floor(state.dist)}/1000 ม.</strong> | ตอบถูก: <strong>${state.correct}/5</strong>
+      `;
+      ui.saveStatus.style.color = "var(--warn)";
+      ui.saveStatus.textContent = "รอบนี้ไม่ถูกบันทึกลง Ranking กรุณากดเริ่มเล่นใหม่ครับ";
+      ui.playAgainBtn.textContent = "เริ่มเล่นใหม่ทันที";
+    }
+
+    async function finishGame() {
+      cancelAnimationFrame(rafId);
+      const netTimeSec = Number((state.elapsed + state.collisions * 5 - state.correct * 3).toFixed(1));
+      ui.playCard.classList.add("hidden");
+      ui.resultCard.classList.remove("hidden");
+      ui.resultTitle.style.color = "var(--text)";
+      ui.resultTitle.textContent = "สรุปผลการขับขี่";
+      ui.playAgainBtn.textContent = "เล่นอีกครั้ง";
+      ui.resultSummary.innerHTML = `
+        รหัสพนักงาน: <strong>${state.empCode}</strong> (${state.department})<br>
+        เวลาจริง: <strong>${state.elapsed.toFixed(1)}s</strong> |
+        ชน: <strong>${state.collisions}</strong> (+${state.collisions * 5}s) |
+        ตอบถูก: <strong>${state.correct}/5</strong> (-${state.correct * 3}s)<br>
+        เวลาสุทธิ: <strong style="color:var(--good); font-size:20px;">${netTimeSec.toFixed(1)}s</strong>
+      `;
+
+      if (state.submitted) return;
+      state.submitted = true;
+      ui.saveStatus.style.color = "var(--muted)";
+      ui.saveStatus.textContent = "กำลังส่งคะแนนไปยัง Firebase Realtime Database...";
+      try {
+        await window.saveScoreToFirebase({
+          employeeCode: state.empCode,
+          department: state.department,
+          netTimeSec,
+          collisions: state.collisions,
+          correctAnswers: state.correct
+        });
+        ui.saveStatus.style.color = "var(--good)";
+        ui.saveStatus.textContent = "บันทึกคะแนนขึ้น Ranking กลางเรียบร้อยแล้ว!";
+      } catch (err) {
+        ui.saveStatus.style.color = "var(--bad)";
+        ui.saveStatus.textContent = "บันทึกไม่สำเร็จ: " + err.message;
+      }
+    }
+
+    function loop(ts) {
+      if (!state) return;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      if (!state.paused) {
+        const speedMps = state.brake ? 22 : (state.boostTimer > 0 ? 54 : 38);
+        state.elapsed += dt;
+        state.dist = Math.min(1000, state.dist + speedMps * dt);
+        state.stripeOffset = (state.stripeOffset + speedMps * 7 * dt) % 60;
+        if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
+        if (state.invuln > 0) state.invuln = Math.max(0, state.invuln - dt);
+
+        state.spawnTimer -= dt;
+        if (state.spawnTimer <= 0 && state.dist < 970) {
+          const kinds = ["pothole", "barrier", "person"];
+          const kind = kinds[Math.floor(Math.random() * kinds.length)];
+          state.obstacles.push({ lane: Math.floor(Math.random() * 3), y: -70, kind });
+          state.spawnTimer = 0.65 + Math.random() * 0.45;
+        }
+
+        const playerY = canvas.height - 96;
+        for (const obs of state.obstacles) {
+          obs.y += speedMps * 6.5 * dt;
+          if (obs.lane === state.lane && obs.y + 52 > playerY && obs.y < playerY + 62 && state.invuln <= 0) {
+            obs.y = canvas.height + 100;
+            if (state.shields > 0) {
+              state.shields -= 1;
+              state.invuln = 1.0;
+            } else {
+              state.collisions += 1;
+              state.invuln = 1.0;
+              if (state.collisions > MAX_COLLISIONS) {
+                ui.hudHit.textContent = `${state.collisions}/${MAX_COLLISIONS}`;
+                gameOver();
+                return;
+              }
+            }
+          }
+        }
+        state.obstacles = state.obstacles.filter(o => o.y < canvas.height + 80);
+
+        ui.hudDist.textContent = `${Math.floor(state.dist)}/1000m`;
+        ui.hudTime.textContent = `${state.elapsed.toFixed(1)}s`;
+        ui.hudHit.textContent = `${state.collisions}/${MAX_COLLISIONS}`;
+        ui.hudQuiz.textContent = `${state.correct}/5`;
+        ui.hudShield.textContent = state.shields;
+
+        if (state.checkpointIdx < CHECKPOINTS.length && state.dist >= CHECKPOINTS[state.checkpointIdx]) {
+          openCheckpointQuiz();
+          return;
+        }
+        if (state.dist >= 1000) {
+          finishGame();
+          return;
+        }
+      }
+
+      drawRoad();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function drawObstacle(obs, laneW) {
+      const x = obs.lane * laneW;
+      const y = obs.y;
+
+      if (obs.kind === "pothole") {
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.ellipse(x + laneW / 2, y + 28, laneW * 0.34, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      } else if (obs.kind === "barrier") {
+        const bx = x + 16;
+        const bw = laneW - 32;
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.roundRect(bx, y + 10, bw, 34, 6);
+        ctx.fill();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(bx + 10, y + 10, 14, 34);
+        ctx.fillRect(bx + bw - 24, y + 10, 14, 34);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(bx + 8, y + 44, 8, 12);
+        ctx.fillRect(bx + bw - 16, y + 44, 8, 12);
+      } else {
+        const cx = x + laneW / 2;
+        ctx.fillStyle = "rgba(2, 6, 23, 0.35)";
+        ctx.beginPath();
+        ctx.ellipse(cx, y + 54, 16, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(cx, y + 16, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.roundRect(cx - 12, y + 25, 24, 22, 6);
+        ctx.fill();
+
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(cx - 10, y + 47, 8, 9);
+        ctx.fillRect(cx + 2, y + 47, 8, 9);
+      }
+    }
+
+    function drawPlayerCar(laneW, h) {
+      const px = state.lane * laneW + 22;
+      const py = h - 98;
+      const pw = laneW - 44;
+      const ph = 68;
+
+      ctx.fillStyle = "rgba(2, 6, 23, 0.4)";
+      ctx.beginPath();
+      ctx.roundRect(px + 3, py + 6, pw, ph, 14);
+      ctx.fill();
+
+      ctx.fillStyle = state.invuln > 0 ? "#fde047" : (state.boostTimer > 0 ? "#22c55e" : "#38bdf8");
+      ctx.beginPath();
+      ctx.roundRect(px, py, pw, ph, 14);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(px + 8, py + 14, pw - 16, 36, 7);
+      ctx.fill();
+
+      ctx.fillStyle = "#e0f2fe";
+      ctx.fillRect(px + 12, py + 18, pw - 24, 8);
+
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(px + 8, py + 2, 14, 6);
+      ctx.fillRect(px + pw - 22, py + 2, 14, 6);
+
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(px - 4, py + 10, 6, 16);
+      ctx.fillRect(px + pw - 2, py + 10, 6, 16);
+      ctx.fillRect(px - 4, py + ph - 26, 6, 16);
+      ctx.fillRect(px + pw - 2, py + ph - 26, 6, 16);
+
+      if (state.shields > 0) {
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(px - 6, py - 6, pw + 12, ph + 12, 18);
+        ctx.stroke();
+      }
+    }
+
+    function drawRoad() {
+      const w = canvas.width, h = canvas.height, laneW = w / 3;
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = "#eab308";
+      ctx.setLineDash([28, 32]);
+      ctx.lineDashOffset = -state.stripeOffset;
+      ctx.lineWidth = 4;
+      for (let i = 1; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * laneW, 0);
+        ctx.lineTo(i * laneW, h);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      for (const obs of state.obstacles) {
+        drawObstacle(obs, laneW);
+      }
+
+      drawPlayerCar(laneW, h);
+    }
+
+    function renderTvBoard(rows) {
+      ui.tvCount.textContent = `${rows.length} คน`;
+
+      const byDept = {};
+      for (const r of rows) {
+        const dept = String(r.department || "UNSPECIFIED").trim().toUpperCase();
+        if (!byDept[dept]) byDept[dept] = [];
+        byDept[dept].push(Number(r.netTimeSec));
+      }
+      const deptAvgs = Object.entries(byDept)
+        .map(([dept, arr]) => ({ dept, avg: arr.reduce((a, b) => a + b, 0) / arr.length, count: arr.length }))
+        .sort((a, b) => a.avg - b.avg);
+
+      const maxAvg = Math.max(...deptAvgs.map(d => d.avg), 1);
+      ui.deptBars.innerHTML = deptAvgs.map(d => {
+        const pct = Math.max(12, Math.min(100, Math.round((maxAvg / d.avg) * 100)));
+        return `
+          <div class="dept-bar-wrap">
+            <div class="dept-bar-label"><span>${d.dept} (${d.count} คน)</span><strong>เฉลี่ย ${d.avg.toFixed(1)}s</strong></div>
+            <div class="dept-bar"><i style="width:${pct}%"></i></div>
+          </div>
+        `;
+      }).join("") || `<div class="status-note">ยังไม่มีคะแนนในระบบ</div>`;
+
+      ui.rankBody.innerHTML = rows.slice(0, 30).map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td><strong>${String(r.employeeCode || "").toUpperCase()}</strong></td>
+          <td>${String(r.department || "").toUpperCase()}</td>
+          <td><strong>${Number(r.netTimeSec).toFixed(1)}s</strong></td>
+          <td>${r.collisions ?? 0}</td>
+          <td>${r.correctAnswers ?? 0}/5</td>
+        </tr>
+      `).join("") || `<tr><td colspan="6">รอผู้เล่นคนแรกเข้าเส้นชัย</td></tr>`;
+    }
+
+    window.addEventListener("firebase-ready", () => {
+      ui.syncStatus.style.color = "var(--good)";
+      ui.syncStatus.textContent = "เชื่อมต่อ Firebase Realtime Database สำเร็จ พร้อมเปิดให้เล่น";
+      window.subscribeRankingFromFirebase(renderTvBoard, (err) => {
+        ui.syncStatus.style.color = "var(--warn)";
+        ui.syncStatus.textContent = "อ่าน Ranking ไม่ได้ (ตรวจ Rules ของ Firebase): " + err.message;
+      });
+    });
+
+    ui.startBtn.onclick = startGame;
+    ui.playAgainBtn.onclick = startGame;
+  </script>
+</body>
+</html>
