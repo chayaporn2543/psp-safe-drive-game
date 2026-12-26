@@ -111,6 +111,30 @@
       touch-action: none;
     }
     canvas { display: block; width: 100%; height: auto; }
+    .countdown-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .countdown-num {
+      font-size: 76px;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--accent);
+      text-shadow: 0 6px 24px rgba(56, 189, 248, 0.45);
+    }
+    .countdown-sub {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
     .controls {
       max-width: 440px;
       margin: 10px auto 0;
@@ -159,7 +183,6 @@
   </header>
 
   <main>
-    <!-- หน้าล็อกอินและเล่นเกม -->
     <section id="gameView">
       <div id="loginCard" class="card">
         <h2 style="margin:0 0 6px;">ขับปลอดภัย ถึงบ้านอุ่นใจ ยกแผนก</h2>
@@ -193,6 +216,10 @@
 
         <div class="game-wrap">
           <canvas id="roadCanvas" width="400" height="560"></canvas>
+          <div id="countdownOverlay" class="countdown-overlay hidden" aria-live="assertive">
+            <div id="countdownNum" class="countdown-num">3</div>
+            <div class="countdown-sub">เตรียมตัวออกเดินทาง...</div>
+          </div>
         </div>
 
         <div class="controls">
@@ -213,7 +240,6 @@
       </div>
     </section>
 
-    <!-- หน้าจอ TV Ranking Board -->
     <section id="tvView" class="card hidden">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
@@ -245,7 +271,6 @@
     </section>
   </main>
 
-  <!-- หน้าต่างคำถาม Checkpoint -->
   <div id="quizModal" class="modal hidden">
     <div class="modal-box">
       <div id="quizMeta" class="status-note">Checkpoint</div>
@@ -288,7 +313,7 @@
     };
 
     window.subscribeRankingFromFirebase = function(callback, onError) {
-      const q = query(ref(db, "leaderboard"), orderByChild("netTimeSec"), limitToFirst(100));
+      const q = query(ref(db, "leaderboard"), orderByChild("netTimeSec"), limitToFirst(500));
       return onValue(q, (snap) => {
         const rows = [];
         snap.forEach((child) => rows.push(child.val()));
@@ -303,7 +328,7 @@
   </script>
 
   <script>
-    const MAX_COLLISIONS = 3; // ชนได้สูงสุด 3 ครั้ง (ครั้งที่ 4 แพ้ทันที)
+    const MAX_COLLISIONS = 3;
 
     const QUESTION_BANK = [
       { q: "ก่อนออกเดินทางไกลช่วงปีใหม่ควรทำอะไร", choices: ["ก. ลมยาง เบรก และระดับของเหลว", "ข. แต่งรถและทำสีรถให้สวย อวดข้างบ้าน", "ค. ตรวจสอบเครื่องเสียง ต้องดังกระหึ่ม"], ans: 0, why: "ระบบเบรก ยาง และของเหลวมีผลโดยตรงต่อการหยุดรถ" },
@@ -345,6 +370,8 @@
       department: document.getElementById("department"),
       startBtn: document.getElementById("startBtn"),
       syncStatus: document.getElementById("syncStatus"),
+      countdownOverlay: document.getElementById("countdownOverlay"),
+      countdownNum: document.getElementById("countdownNum"),
       hudDist: document.getElementById("hudDist"),
       hudTime: document.getElementById("hudTime"),
       hudHit: document.getElementById("hudHit"),
@@ -380,6 +407,22 @@
     let state = null;
     let rafId = null;
     let lastTs = 0;
+    let countdownTimer = null;
+    let quizTimeoutId = null;
+    let runSessionId = 0;
+
+    function clearTimers() {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+      if (quizTimeoutId) {
+        clearTimeout(quizTimeoutId);
+        quizTimeoutId = null;
+      }
+    }
 
     function showTab(tab) {
       const isTv = tab === "tv";
@@ -387,6 +430,9 @@
       ui.gameView.classList.toggle("hidden", isTv);
       ui.tabTv.classList.toggle("primary", isTv);
       ui.tabGame.classList.toggle("primary", !isTv);
+      if (isTv && state) {
+        state.brake = false;
+      }
     }
     ui.tabGame.onclick = () => showTab("game");
     ui.tabTv.onclick = () => showTab("tv");
@@ -401,6 +447,34 @@
       return copy.slice(0, count);
     }
 
+    function startCountdown(sessionId) {
+      let count = 3;
+      ui.countdownNum.textContent = String(count);
+      ui.countdownOverlay.classList.remove("hidden");
+      drawRoad();
+
+      countdownTimer = setInterval(() => {
+        if (!state || state.sessionId !== sessionId) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+          return;
+        }
+        count -= 1;
+        if (count > 0) {
+          ui.countdownNum.textContent = String(count);
+        } else if (count === 0) {
+          ui.countdownNum.textContent = "GO!";
+        } else {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+          ui.countdownOverlay.classList.add("hidden");
+          state.paused = false;
+          lastTs = performance.now();
+          rafId = requestAnimationFrame(loop);
+        }
+      }, 900);
+    }
+
     function startGame() {
       const empCode = ui.empCode.value.trim().toUpperCase();
       const department = ui.department.value.trim().toUpperCase();
@@ -412,7 +486,12 @@
       ui.empCode.value = empCode;
       ui.department.value = department;
 
+      clearTimers();
+      ui.quizModal.classList.add("hidden");
+      runSessionId += 1;
+
       state = {
+        sessionId: runSessionId,
         empCode,
         department,
         lane: 1,
@@ -424,7 +503,7 @@
         boostTimer: 0,
         brake: false,
         invuln: 0,
-        paused: false,
+        paused: true,
         checkpointIdx: 0,
         questions: pickRandomQuestions(5),
         obstacles: [],
@@ -432,35 +511,45 @@
         stripeOffset: 0,
         submitted: false
       };
+
       ui.loginCard.classList.add("hidden");
       ui.resultCard.classList.add("hidden");
       ui.playCard.classList.remove("hidden");
+      ui.hudDist.textContent = "0/1000m";
+      ui.hudTime.textContent = "0.0s";
       ui.hudHit.textContent = `0/${MAX_COLLISIONS}`;
-      lastTs = performance.now();
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(loop);
+      ui.hudQuiz.textContent = "0/5";
+      ui.hudShield.textContent = "1";
+
+      startCountdown(runSessionId);
     }
 
     function shiftLane(delta) {
-      if (!state || state.paused) return;
+      if (!state || state.paused || !ui.countdownOverlay.classList.contains("hidden")) return;
       state.lane = Math.max(0, Math.min(2, state.lane + delta));
     }
 
     document.getElementById("btnLeft").onclick = () => shiftLane(-1);
     document.getElementById("btnRight").onclick = () => shiftLane(1);
     const btnBrake = document.getElementById("btnBrake");
-    btnBrake.onpointerdown = () => { if (state) state.brake = true; };
-    btnBrake.onpointerup = btnBrake.onpointerleave = () => { if (state) state.brake = false; };
+    const releaseBrake = () => { if (state) state.brake = false; };
+    btnBrake.onpointerdown = () => { if (state && !state.paused) state.brake = true; };
+    btnBrake.onpointerup = btnBrake.onpointerleave = btnBrake.onpointercancel = releaseBrake;
+
+    window.addEventListener("blur", releaseBrake);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) releaseBrake();
+    });
 
     window.addEventListener("keydown", (e) => {
       if (!state || state.paused) return;
-      if (e.key === "ArrowLeft" || e.key === "a") shiftLane(-1);
-      if (e.key === "ArrowRight" || e.key === "d") shiftLane(1);
-      if (e.key === "ArrowDown" || e.key === "s") state.brake = true;
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") shiftLane(-1);
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") shiftLane(1);
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") state.brake = true;
     });
     window.addEventListener("keyup", (e) => {
       if (!state) return;
-      if (e.key === "ArrowDown" || e.key === "s") state.brake = false;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") state.brake = false;
     });
 
     let touchStartX = null;
@@ -473,7 +562,13 @@
     }, { passive: true });
 
     function openCheckpointQuiz() {
+      if (!state) return;
+      const sessionId = state.sessionId;
       state.paused = true;
+      state.brake = false;
+      cancelAnimationFrame(rafId);
+      rafId = null;
+
       const qIdx = state.checkpointIdx;
       const item = state.questions[qIdx];
       ui.quizMeta.textContent = `Checkpoint ${qIdx + 1}/5 (${CHECKPOINTS[qIdx]} ม.)`;
@@ -481,12 +576,15 @@
       ui.quizFeedback.textContent = "";
       ui.quizChoices.innerHTML = "";
 
+      let answered = false;
       item.choices.forEach((label, idx) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.textContent = label;
         btn.onclick = () => {
-          ui.quizChoices.querySelectorAll("button").forEach(b => b.disabled = true);
+          if (answered || !state || state.sessionId !== sessionId) return;
+          answered = true;
+          ui.quizChoices.querySelectorAll("button").forEach(b => { b.disabled = true; });
           if (idx === item.ans) {
             state.correct += 1;
             state.shields += 1;
@@ -498,12 +596,18 @@
             ui.quizFeedback.style.color = "var(--bad)";
             ui.quizFeedback.textContent = `ยังไม่ถูก (ติดไฟแดง +3 วิ) — ${item.why}`;
           }
-          setTimeout(() => {
+          quizTimeoutId = setTimeout(() => {
+            quizTimeoutId = null;
+            if (!state || state.sessionId !== sessionId) return;
             ui.quizModal.classList.add("hidden");
             state.checkpointIdx += 1;
+            if (state.dist >= 1000) {
+              finishGame();
+              return;
+            }
             state.paused = false;
             lastTs = performance.now();
-            if (state.dist >= 1000) finishGame();
+            rafId = requestAnimationFrame(loop);
           }, 1250);
         };
         ui.quizChoices.appendChild(btn);
@@ -513,8 +617,10 @@
     }
 
     function gameOver() {
-      cancelAnimationFrame(rafId);
-      state.paused = true;
+      clearTimers();
+      if (state) state.paused = true;
+      ui.countdownOverlay.classList.add("hidden");
+      ui.quizModal.classList.add("hidden");
       ui.playCard.classList.add("hidden");
       ui.resultCard.classList.remove("hidden");
       ui.resultTitle.style.color = "var(--bad)";
@@ -530,8 +636,15 @@
     }
 
     async function finishGame() {
-      cancelAnimationFrame(rafId);
-      const netTimeSec = Number((state.elapsed + state.collisions * 5 - state.correct * 3).toFixed(1));
+      clearTimers();
+      if (!state) return;
+      state.paused = true;
+      ui.countdownOverlay.classList.add("hidden");
+      ui.quizModal.classList.add("hidden");
+
+      const rawNet = state.elapsed + state.collisions * 5 - state.correct * 3;
+      const netTimeSec = Number(Math.max(1, rawNet).toFixed(1));
+
       ui.playCard.classList.add("hidden");
       ui.resultCard.classList.remove("hidden");
       ui.resultTitle.style.color = "var(--text)";
@@ -567,7 +680,7 @@
 
     function loop(ts) {
       if (!state) return;
-      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
       lastTs = ts;
 
       if (!state.paused) {
@@ -722,6 +835,7 @@
     }
 
     function drawRoad() {
+      if (!state) return;
       const w = canvas.width, h = canvas.height, laneW = w / 3;
       ctx.fillStyle = "#1e293b";
       ctx.fillRect(0, 0, w, h);
