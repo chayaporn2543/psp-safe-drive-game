@@ -197,7 +197,7 @@
       <div id="loginCard" class="card">
         <h2 style="margin:0 0 6px;">ขับปลอดภัย ถึงบ้านอุ่นใจ ยกแผนก</h2>
         <p class="status-note" style="margin:0 0 12px;">
-          ระยะทาง 1,000 ม. • 5 ด่านคำถาม (สุ่มจาก 20 ข้อ) • ชนได้สูงสุด 3 ครั้ง (เกิน 3 ครั้งแพ้ทันที) • สูตรเวลาสุทธิ = เวลาจริง + (ชน × 5 วิ) − (ตอบถูก × 3 วิ)
+          ระยะทาง 2,000 ม. • 5 ด่านคำถาม (สุ่มจาก 20 ข้อ) • ชนได้สูงสุด 3 ครั้ง (เกิน 3 ครั้งแพ้ทันที) • สูตรเวลาสุทธิ = เวลาจริง + (ชน × 5 วิ) − (ตอบถูก × 3 วิ)
         </p>
         <div class="grid-2">
           <div>
@@ -210,14 +210,14 @@
           </div>
         </div>
         <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="startBtn" class="primary" type="button">เริ่มขับ (1,000 ม.)</button>
+          <button id="startBtn" class="primary" type="button">เริ่มขับ (2,000 ม.)</button>
         </div>
         <div id="syncStatus" class="status-note">กำลังเชื่อมต่อ Firebase Realtime Database...</div>
       </div>
 
       <div id="playCard" class="card hidden">
         <div class="hud">
-          <div>ระยะ<strong id="hudDist">0/1000m</strong></div>
+          <div>ระยะ<strong id="hudDist">0/2000m</strong></div>
           <div>เวลา<strong id="hudTime">0.0s</strong></div>
           <div>ชน<strong id="hudHit">0/3</strong></div>
           <div>ถูก<strong id="hudQuiz">0/5</strong></div>
@@ -369,6 +369,7 @@
 
   <script>
     const MAX_COLLISIONS = 3;
+    const TARGET_DIST = 2000;
 
     const QUESTION_BANK = [
       { q: "ก่อนออกเดินทางไกลช่วงปีใหม่ควรทำอะไร", choices: ["ก. ลมยาง เบรก และระดับของเหลว", "ข. แต่งรถและทำสีรถให้สวย อวดข้างบ้าน", "ค. ตรวจสอบเครื่องเสียง ต้องดังกระหึ่ม"], ans: 0, why: "ระบบเบรก ยาง และของเหลวมีผลโดยตรงต่อการหยุดรถ" },
@@ -393,7 +394,7 @@
       { q: "หากมีเพื่อนร่วมงานดื่มแอลกอฮอล์แล้วจะขี่มอเตอร์ไซค์กลับบ้าน ควรทำอย่างไร", choices: ["ก. ปล่อยให้ไปเองเพราะทางใกล้", "ข. ห้ามขับขี่ จัดรถรับส่ง/เรียกรถแทน และให้เพื่อนช่วยดูแล", "ค. ให้ดื่มน้ำอัดลม 1 แก้วแล้วค่อยขี่"], ans: 1, why: "การยับยั้งตั้งแต่ต้นทางช่วยป้องกันอุบัติเหตุได้จริง" }
     ];
 
-    const CHECKPOINTS = [200, 400, 600, 800, 1000];
+    const CHECKPOINTS = [400, 800, 1200, 1600, 2000];
     const canvas = document.getElementById("roadCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -559,7 +560,7 @@
       ui.loginCard.classList.add("hidden");
       ui.resultCard.classList.add("hidden");
       ui.playCard.classList.remove("hidden");
-      ui.hudDist.textContent = "0/1000m";
+      ui.hudDist.textContent = `0/${TARGET_DIST}m`;
       ui.hudTime.textContent = "0.0s";
       ui.hudHit.textContent = `0/${MAX_COLLISIONS}`;
       ui.hudQuiz.textContent = "0/5";
@@ -646,7 +647,7 @@
             if (!state || state.sessionId !== sessionId) return;
             ui.quizModal.classList.add("hidden");
             state.checkpointIdx += 1;
-            if (state.dist >= 1000) {
+            if (state.dist >= TARGET_DIST) {
               finishGame();
               return;
             }
@@ -669,330 +670,4 @@
       ui.playCard.classList.add("hidden");
       ui.resultCard.classList.remove("hidden");
       ui.resultTitle.style.color = "var(--bad)";
-      ui.resultTitle.textContent = "แพ้! ชนเกิน 3 ครั้ง (Game Over)";
-      ui.resultSummary.innerHTML = `
-        รหัสพนักงาน: <strong>${state.empCode}</strong> (${state.department})<br>
-        คุณขับชนสิ่งกีดขวางไปแล้ว <strong style="color:var(--bad);">${state.collisions} ครั้ง</strong> (เกินเกณฑ์ ${MAX_COLLISIONS} ครั้ง)<br>
-        ระยะทางที่ทำได้: <strong>${Math.floor(state.dist)}/1000 ม.</strong> | ตอบถูก: <strong>${state.correct}/5</strong>
-      `;
-      ui.myRankBanner.textContent = "รอบนี้ไม่ถูกบันทึกลง Ranking";
-      ui.saveStatus.style.color = "var(--warn)";
-      ui.saveStatus.textContent = "รอบนี้ไม่ถูกบันทึกลง Ranking กรุณากดเริ่มเล่นใหม่ครับ";
-      ui.playAgainBtn.textContent = "เริ่มเล่นใหม่ทันที";
-      renderTvBoard(latestRows);
-    }
-
-    async function finishGame() {
-      clearTimers();
-      if (!state) return;
-      state.paused = true;
-      ui.countdownOverlay.classList.add("hidden");
-      ui.quizModal.classList.add("hidden");
-
-      const rawNet = state.elapsed + state.collisions * 5 - state.correct * 3;
-      const netTimeSec = Number(Math.max(1, rawNet).toFixed(1));
-
-      ui.playCard.classList.add("hidden");
-      ui.resultCard.classList.remove("hidden");
-      ui.resultTitle.style.color = "var(--text)";
-      ui.resultTitle.textContent = "สรุปผลการขับขี่";
-      ui.playAgainBtn.textContent = "เล่นอีกครั้ง";
-      ui.resultSummary.innerHTML = `
-        รหัสพนักงาน: <strong>${state.empCode}</strong> (${state.department})<br>
-        เวลาจริง: <strong>${state.elapsed.toFixed(1)}s</strong> |
-        ชน: <strong>${state.collisions}</strong> (+${state.collisions * 5}s) |
-        ตอบถูก: <strong>${state.correct}/5</strong> (-${state.correct * 3}s)<br>
-        เวลาสุทธิ: <strong style="color:var(--good); font-size:20px;">${netTimeSec.toFixed(1)}s</strong>
-      `;
-
-      if (state.submitted) return;
-      state.submitted = true;
-      ui.saveStatus.style.color = "var(--muted)";
-      ui.saveStatus.textContent = "กำลังส่งคะแนนไปยัง Firebase Realtime Database...";
-      try {
-        await window.saveScoreToFirebase({
-          employeeCode: state.empCode,
-          department: state.department,
-          netTimeSec,
-          collisions: state.collisions,
-          correctAnswers: state.correct
-        });
-        ui.saveStatus.style.color = "var(--good)";
-        ui.saveStatus.textContent = "บันทึกคะแนนขึ้น Ranking กลางเรียบร้อยแล้ว!";
-      } catch (err) {
-        ui.saveStatus.style.color = "var(--bad)";
-        ui.saveStatus.textContent = "บันทึกไม่สำเร็จ: " + err.message;
-      }
-      renderTvBoard(latestRows);
-    }
-
-    function loop(ts) {
-      if (!state) return;
-      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
-      lastTs = ts;
-
-      if (!state.paused) {
-        const speedMps = state.brake ? 22 : (state.boostTimer > 0 ? 54 : 38);
-        state.elapsed += dt;
-        state.dist = Math.min(1000, state.dist + speedMps * dt);
-        state.stripeOffset = (state.stripeOffset + speedMps * 7 * dt) % 60;
-        if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
-        if (state.invuln > 0) state.invuln = Math.max(0, state.invuln - dt);
-
-        state.spawnTimer -= dt;
-        if (state.spawnTimer <= 0 && state.dist < 970) {
-          const kinds = ["pothole", "barrier", "person"];
-          const kind = kinds[Math.floor(Math.random() * kinds.length)];
-          state.obstacles.push({ lane: Math.floor(Math.random() * 3), y: -70, kind });
-          state.spawnTimer = 0.65 + Math.random() * 0.45;
-        }
-
-        const playerY = canvas.height - 96;
-        for (const obs of state.obstacles) {
-          obs.y += speedMps * 6.5 * dt;
-          if (obs.lane === state.lane && obs.y + 52 > playerY && obs.y < playerY + 62 && state.invuln <= 0) {
-            obs.y = canvas.height + 100;
-            if (state.shields > 0) {
-              state.shields -= 1;
-              state.invuln = 1.0;
-            } else {
-              state.collisions += 1;
-              state.invuln = 1.0;
-              if (state.collisions > MAX_COLLISIONS) {
-                ui.hudHit.textContent = `${state.collisions}/${MAX_COLLISIONS}`;
-                gameOver();
-                return;
-              }
-            }
-          }
-        }
-        state.obstacles = state.obstacles.filter(o => o.y < canvas.height + 80);
-
-        ui.hudDist.textContent = `${Math.floor(state.dist)}/1000m`;
-        ui.hudTime.textContent = `${state.elapsed.toFixed(1)}s`;
-        ui.hudHit.textContent = `${state.collisions}/${MAX_COLLISIONS}`;
-        ui.hudQuiz.textContent = `${state.correct}/5`;
-        ui.hudShield.textContent = state.shields;
-
-        if (state.checkpointIdx < CHECKPOINTS.length && state.dist >= CHECKPOINTS[state.checkpointIdx]) {
-          openCheckpointQuiz();
-          return;
-        }
-        if (state.dist >= 1000) {
-          finishGame();
-          return;
-        }
-      }
-
-      drawRoad();
-      rafId = requestAnimationFrame(loop);
-    }
-
-    function drawObstacle(obs, laneW) {
-      const x = obs.lane * laneW;
-      const y = obs.y;
-
-      if (obs.kind === "pothole") {
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath();
-        ctx.ellipse(x + laneW / 2, y + 28, laneW * 0.34, 20, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = "#475569";
-        ctx.lineWidth = 3;
-        ctx.stroke();
-      } else if (obs.kind === "barrier") {
-        const bx = x + 16;
-        const bw = laneW - 32;
-        ctx.fillStyle = "#f97316";
-        ctx.beginPath();
-        ctx.roundRect(bx, y + 10, bw, 34, 6);
-        ctx.fill();
-
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillRect(bx + 10, y + 10, 14, 34);
-        ctx.fillRect(bx + bw - 24, y + 10, 14, 34);
-
-        ctx.fillStyle = "#94a3b8";
-        ctx.fillRect(bx + 8, y + 44, 8, 12);
-        ctx.fillRect(bx + bw - 16, y + 44, 8, 12);
-      } else {
-        const cx = x + laneW / 2;
-        ctx.fillStyle = "rgba(2, 6, 23, 0.35)";
-        ctx.beginPath();
-        ctx.ellipse(cx, y + 54, 16, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#facc15";
-        ctx.beginPath();
-        ctx.arc(cx, y + 16, 10, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#ef4444";
-        ctx.beginPath();
-        ctx.roundRect(cx - 12, y + 25, 24, 22, 6);
-        ctx.fill();
-
-        ctx.fillStyle = "#1e293b";
-        ctx.fillRect(cx - 10, y + 47, 8, 9);
-        ctx.fillRect(cx + 2, y + 47, 8, 9);
-      }
-    }
-
-    function drawPlayerCar(laneW, h) {
-      const px = state.lane * laneW + 22;
-      const py = h - 98;
-      const pw = laneW - 44;
-      const ph = 68;
-
-      ctx.fillStyle = "rgba(2, 6, 23, 0.4)";
-      ctx.beginPath();
-      ctx.roundRect(px + 3, py + 6, pw, ph, 14);
-      ctx.fill();
-
-      ctx.fillStyle = state.invuln > 0 ? "#fde047" : (state.boostTimer > 0 ? "#22c55e" : "#38bdf8");
-      ctx.beginPath();
-      ctx.roundRect(px, py, pw, ph, 14);
-      ctx.fill();
-
-      ctx.fillStyle = "#0f172a";
-      ctx.beginPath();
-      ctx.roundRect(px + 8, py + 14, pw - 16, 36, 7);
-      ctx.fill();
-
-      ctx.fillStyle = "#e0f2fe";
-      ctx.fillRect(px + 12, py + 18, pw - 24, 8);
-
-      ctx.fillStyle = "#fef08a";
-      ctx.fillRect(px + 8, py + 2, 14, 6);
-      ctx.fillRect(px + pw - 22, py + 2, 14, 6);
-
-      ctx.fillStyle = "#020617";
-      ctx.fillRect(px - 4, py + 10, 6, 16);
-      ctx.fillRect(px + pw - 2, py + 10, 6, 16);
-      ctx.fillRect(px - 4, py + ph - 26, 6, 16);
-      ctx.fillRect(px + pw - 2, py + ph - 26, 6, 16);
-
-      if (state.shields > 0) {
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.roundRect(px - 6, py - 6, pw + 12, ph + 12, 18);
-        ctx.stroke();
-      }
-    }
-
-    function drawRoad() {
-      if (!state) return;
-      const w = canvas.width, h = canvas.height, laneW = w / 3;
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(0, 0, w, h);
-
-      ctx.strokeStyle = "#eab308";
-      ctx.setLineDash([28, 32]);
-      ctx.lineDashOffset = -state.stripeOffset;
-      ctx.lineWidth = 4;
-      for (let i = 1; i < 3; i++) {
-        ctx.beginPath();
-        ctx.moveTo(i * laneW, 0);
-        ctx.lineTo(i * laneW, h);
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-
-      for (const obs of state.obstacles) {
-        drawObstacle(obs, laneW);
-      }
-
-      drawPlayerCar(laneW, h);
-    }
-
-    function renderTvBoard(rows) {
-      latestRows = Array.isArray(rows) ? rows : [];
-      ui.tvCount.textContent = `${latestRows.length} คน`;
-
-      const currentCode = state
-        ? String(state.empCode || "").trim().toUpperCase()
-        : String(ui.empCode.value || "").trim().toUpperCase();
-
-      const myIndex = currentCode
-        ? latestRows.findIndex((r) => String(r.employeeCode || "").trim().toUpperCase() === currentCode)
-        : -1;
-
-      if (ui.tvMyRank) {
-        ui.tvMyRank.textContent = myIndex >= 0
-          ? `คุณอยู่ลำดับที่ #${myIndex + 1} (${Number(latestRows[myIndex].netTimeSec).toFixed(1)}s)`
-          : "";
-      }
-      if (ui.myRankBanner && !ui.resultCard.classList.contains("hidden")) {
-        ui.myRankBanner.textContent = myIndex >= 0
-          ? `อันดับของคุณ: ลำดับที่ ${myIndex + 1} จาก ${latestRows.length} คน (${Number(latestRows[myIndex].netTimeSec).toFixed(1)}s)`
-          : "ยังไม่มีคะแนนของคุณใน Ranking";
-      }
-
-      const byDept = {};
-      for (const r of latestRows) {
-        const dept = String(r.department || "UNSPECIFIED").trim().toUpperCase();
-        if (!byDept[dept]) byDept[dept] = [];
-        byDept[dept].push(Number(r.netTimeSec));
-      }
-      const deptAvgs = Object.entries(byDept)
-        .map(([dept, arr]) => ({ dept, avg: arr.reduce((a, b) => a + b, 0) / arr.length, count: arr.length }))
-        .sort((a, b) => a.avg - b.avg);
-
-      const maxAvg = Math.max(...deptAvgs.map(d => d.avg), 1);
-      ui.deptBars.innerHTML = deptAvgs.map(d => {
-        const pct = Math.max(12, Math.min(100, Math.round((maxAvg / d.avg) * 100)));
-        return `
-          <div class="dept-bar-wrap">
-            <div class="dept-bar-label"><span>${d.dept} (${d.count} คน)</span><strong>เฉลี่ย ${d.avg.toFixed(1)}s</strong></div>
-            <div class="dept-bar"><i style="width:${pct}%"></i></div>
-          </div>
-        `;
-      }).join("") || `<div class="status-note">ยังไม่มีคะแนนในระบบ</div>`;
-
-      ui.rankBody.innerHTML = latestRows.slice(0, 30).map((r, i) => {
-        const code = String(r.employeeCode || "").toUpperCase();
-        const isMe = currentCode && code === currentCode;
-        return `
-          <tr ${isMe ? 'style="background:rgba(56,189,248,0.18);"' : ''}>
-            <td>${i + 1}</td>
-            <td><strong>${code}</strong>${isMe ? '<span class="me-badge">คุณ</span>' : ''}</td>
-            <td>${String(r.department || "").toUpperCase()}</td>
-            <td><strong>${Number(r.netTimeSec).toFixed(1)}s</strong></td>
-            <td>${r.collisions ?? 0}</td>
-            <td>${r.correctAnswers ?? 0}/5</td>
-          </tr>
-        `;
-      }).join("") || `<tr><td colspan="6">รอผู้เล่นคนแรกเข้าเส้นชัย</td></tr>`;
-
-      if (ui.miniRankBody) {
-        ui.miniRankBody.innerHTML = latestRows.slice(0, 10).map((r, i) => {
-          const code = String(r.employeeCode || "").toUpperCase();
-          const isMe = currentCode && code === currentCode;
-          return `
-            <tr ${isMe ? 'style="background:rgba(56,189,248,0.18);"' : ''}>
-              <td>${i + 1}</td>
-              <td><strong>${code}</strong>${isMe ? '<span class="me-badge">คุณ</span>' : ''}</td>
-              <td>${String(r.department || "").toUpperCase()}</td>
-              <td><strong>${Number(r.netTimeSec).toFixed(1)}s</strong></td>
-            </tr>
-          `;
-        }).join("") || `<tr><td colspan="4">รอผู้เล่นคนแรกเข้าเส้นชัย</td></tr>`;
-      }
-    }
-
-    window.addEventListener("firebase-ready", () => {
-      ui.syncStatus.style.color = "var(--good)";
-      ui.syncStatus.textContent = "เชื่อมต่อ Firebase Realtime Database สำเร็จ พร้อมเปิดให้เล่น";
-      window.subscribeRankingFromFirebase(renderTvBoard, (err) => {
-        ui.syncStatus.style.color = "var(--warn)";
-        ui.syncStatus.textContent = "อ่าน Ranking ไม่ได้ (ตรวจ Rules ของ Firebase): " + err.message;
-      });
-    });
-
-    ui.startBtn.onclick = startGame;
-    ui.playAgainBtn.onclick = startGame;
-  </script>
-</body>
-</html>
+      ui.resultTitle.textContent = "แพ้! ชนเกิน 3 ครั้ง (
