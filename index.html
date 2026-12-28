@@ -233,6 +233,21 @@
         <h2 id="resultTitle" style="margin:0 0 8px;">สรุปผลการขับขี่</h2>
         <div id="resultSummary" style="line-height:1.7;"></div>
         <div id="saveStatus" class="status-note"></div>
+<h3 style="margin:16px 0 6px;">อันดับเพื่อนพนักงานล่าสุด (Top 10)</h3>
+<div style="overflow-x:auto;">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>รหัสพนักงาน</th>
+        <th>แผนก</th>
+        <th>เวลาสุทธิ</th>
+      </tr>
+    </thead>
+    <tbody id="miniRankBody"></tbody>
+  </table>
+</div>
+
         <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
           <button id="playAgainBtn" class="primary" type="button">เล่นอีกครั้ง</button>
           <button id="goTvBtn" type="button">ดู TV Ranking Board</button>
@@ -883,7 +898,18 @@
         `;
       }).join("") || `<div class="status-note">ยังไม่มีคะแนนในระบบ</div>`;
 
-      ui.rankBody.innerHTML = rows.slice(0, 30).map((r, i) => `
+      ui.rankBody.innerHTML = const miniRankBody = document.getElementById("miniRankBody");
+if (miniRankBody) {
+  miniRankBody.innerHTML = rows.slice(0, 10).map((r, i) => `
+    <tr ${state && String(r.employeeCode || "").toUpperCase() === state.empCode ? 'style="background:rgba(56,189,248,0.18);"' : ''}>
+      <td>${i + 1}</td>
+      <td><strong>${String(r.employeeCode || "").toUpperCase()}</strong></td>
+      <td>${String(r.department || "").toUpperCase()}</td>
+      <td><strong>${Number(r.netTimeSec).toFixed(1)}s</strong></td>
+    </tr>
+  `).join("") || `<tr><td colspan="4">รอผู้เล่นคนแรกเข้าเส้นชัย</td></tr>`;
+}
+ rows.slice(0, 30).map((r, i) => `
         <tr>
           <td>${i + 1}</td>
           <td><strong>${String(r.employeeCode || "").toUpperCase()}</strong></td>
