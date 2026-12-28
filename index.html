@@ -171,6 +171,16 @@
     .dept-bar { height: 10px; border-radius: 999px; background: #0c1526; overflow: hidden; }
     .dept-bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--good), var(--accent)); }
     .status-note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .me-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.25);
+      color: var(--accent);
+    }
   </style>
 </head>
 <body>
@@ -232,6 +242,7 @@
       <div id="resultCard" class="card hidden">
         <h2 id="resultTitle" style="margin:0 0 8px;">สรุปผลการขับขี่</h2>
         <div id="resultSummary" style="line-height:1.7;"></div>
+        <div id="myRankBanner" class="status-note" style="margin-top:8px; font-size:14px; font-weight:700; color:var(--accent);"></div>
         <div id="saveStatus" class="status-note"></div>
 
         <h3 style="margin:16px 0 6px;">อันดับเพื่อนพนักงานล่าสุด (Top 10)</h3>
@@ -262,7 +273,10 @@
           <h2 style="margin:0;">TV Ranking Board — PSP Safe Drive Relay</h2>
           <div class="status-note">อัปเดตสดจาก Firebase Realtime Database (เรียงตามเวลาสุทธิน้อยที่สุด)</div>
         </div>
-        <div id="tvCount" class="status-note">0 คน</div>
+        <div style="text-align:right;">
+          <div id="tvCount" class="status-note">0 คน</div>
+          <div id="tvMyRank" class="status-note" style="color:var(--accent); font-weight:700;"></div>
+        </div>
       </div>
 
       <h3 style="margin:14px 0 6px;">ค่าเฉลี่ยเวลาสุทธิรายแผนก</h3>
@@ -298,7 +312,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
-    import { getDatabase, ref, set, onValue, query, orderByChild, limitToFirst }
+    import { getDatabase, ref, set, onValue }
       from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
 
     const firebaseConfig = {
@@ -329,11 +343,21 @@
     };
 
     window.subscribeRankingFromFirebase = function(callback, onError) {
-      const q = query(ref(db, "leaderboard"), orderByChild("netTimeSec"), limitToFirst(500));
-      return onValue(q, (snap) => {
+      return onValue(ref(db, "leaderboard"), (snap) => {
         const rows = [];
-        snap.forEach((child) => rows.push(child.val()));
-        rows.sort((a, b) => Number(a.netTimeSec) - Number(b.netTimeSec));
+        snap.forEach((child) => {
+          const val = child.val();
+          if (!val || typeof val !== "object") return;
+          const net = Number(val.netTimeSec);
+          if (!Number.isFinite(net)) return;
+          rows.push({
+            ...val,
+            employeeCode: String(val.employeeCode || child.key || "").trim().toUpperCase(),
+            department: String(val.department || "UNSPECIFIED").trim().toUpperCase(),
+            netTimeSec: net
+          });
+        });
+        rows.sort((a, b) => a.netTimeSec - b.netTimeSec);
         callback(rows);
       }, (err) => {
         if (onError) onError(err);
@@ -394,6 +418,7 @@
       hudQuiz: document.getElementById("hudQuiz"),
       hudShield: document.getElementById("hudShield"),
       resultSummary: document.getElementById("resultSummary"),
+      myRankBanner: document.getElementById("myRankBanner"),
       saveStatus: document.getElementById("saveStatus"),
       playAgainBtn: document.getElementById("playAgainBtn"),
       goTvBtn: document.getElementById("goTvBtn"),
@@ -405,7 +430,8 @@
       deptBars: document.getElementById("deptBars"),
       rankBody: document.getElementById("rankBody"),
       miniRankBody: document.getElementById("miniRankBody"),
-      tvCount: document.getElementById("tvCount")
+      tvCount: document.getElementById("tvCount"),
+      tvMyRank: document.getElementById("tvMyRank")
     };
 
     function bindUppercaseInput(el) {
@@ -422,6 +448,7 @@
     bindUppercaseInput(ui.department);
 
     let state = null;
+    let latestRows = [];
     let rafId = null;
     let lastTs = 0;
     let countdownTimer = null;
@@ -538,6 +565,7 @@
       ui.hudQuiz.textContent = "0/5";
       ui.hudShield.textContent = "1";
 
+      renderTvBoard(latestRows);
       startCountdown(runSessionId);
     }
 
@@ -647,9 +675,11 @@
         คุณขับชนสิ่งกีดขวางไปแล้ว <strong style="color:var(--bad);">${state.collisions} ครั้ง</strong> (เกินเกณฑ์ ${MAX_COLLISIONS} ครั้ง)<br>
         ระยะทางที่ทำได้: <strong>${Math.floor(state.dist)}/1000 ม.</strong> | ตอบถูก: <strong>${state.correct}/5</strong>
       `;
+      ui.myRankBanner.textContent = "รอบนี้ไม่ถูกบันทึกลง Ranking";
       ui.saveStatus.style.color = "var(--warn)";
       ui.saveStatus.textContent = "รอบนี้ไม่ถูกบันทึกลง Ranking กรุณากดเริ่มเล่นใหม่ครับ";
       ui.playAgainBtn.textContent = "เริ่มเล่นใหม่ทันที";
+      renderTvBoard(latestRows);
     }
 
     async function finishGame() {
@@ -693,6 +723,7 @@
         ui.saveStatus.style.color = "var(--bad)";
         ui.saveStatus.textContent = "บันทึกไม่สำเร็จ: " + err.message;
       }
+      renderTvBoard(latestRows);
     }
 
     function loop(ts) {
@@ -877,10 +908,30 @@
     }
 
     function renderTvBoard(rows) {
-      ui.tvCount.textContent = `${rows.length} คน`;
+      latestRows = Array.isArray(rows) ? rows : [];
+      ui.tvCount.textContent = `${latestRows.length} คน`;
+
+      const currentCode = state
+        ? String(state.empCode || "").trim().toUpperCase()
+        : String(ui.empCode.value || "").trim().toUpperCase();
+
+      const myIndex = currentCode
+        ? latestRows.findIndex((r) => String(r.employeeCode || "").trim().toUpperCase() === currentCode)
+        : -1;
+
+      if (ui.tvMyRank) {
+        ui.tvMyRank.textContent = myIndex >= 0
+          ? `คุณอยู่ลำดับที่ #${myIndex + 1} (${Number(latestRows[myIndex].netTimeSec).toFixed(1)}s)`
+          : "";
+      }
+      if (ui.myRankBanner && !ui.resultCard.classList.contains("hidden")) {
+        ui.myRankBanner.textContent = myIndex >= 0
+          ? `อันดับของคุณ: ลำดับที่ ${myIndex + 1} จาก ${latestRows.length} คน (${Number(latestRows[myIndex].netTimeSec).toFixed(1)}s)`
+          : "ยังไม่มีคะแนนของคุณใน Ranking";
+      }
 
       const byDept = {};
-      for (const r of rows) {
+      for (const r of latestRows) {
         const dept = String(r.department || "UNSPECIFIED").trim().toUpperCase();
         if (!byDept[dept]) byDept[dept] = [];
         byDept[dept].push(Number(r.netTimeSec));
@@ -900,26 +951,34 @@
         `;
       }).join("") || `<div class="status-note">ยังไม่มีคะแนนในระบบ</div>`;
 
-      ui.rankBody.innerHTML = rows.slice(0, 30).map((r, i) => `
-        <tr>
-          <td>${i + 1}</td>
-          <td><strong>${String(r.employeeCode || "").toUpperCase()}</strong></td>
-          <td>${String(r.department || "").toUpperCase()}</td>
-          <td><strong>${Number(r.netTimeSec).toFixed(1)}s</strong></td>
-          <td>${r.collisions ?? 0}</td>
-          <td>${r.correctAnswers ?? 0}/5</td>
-        </tr>
-      `).join("") || `<tr><td colspan="6">รอผู้เล่นคนแรกเข้าเส้นชัย</td></tr>`;
-
-      if (ui.miniRankBody) {
-        ui.miniRankBody.innerHTML = rows.slice(0, 10).map((r, i) => `
-          <tr ${state && String(r.employeeCode || "").toUpperCase() === state.empCode ? 'style="background:rgba(56,189,248,0.18);"' : ''}>
+      ui.rankBody.innerHTML = latestRows.slice(0, 30).map((r, i) => {
+        const code = String(r.employeeCode || "").toUpperCase();
+        const isMe = currentCode && code === currentCode;
+        return `
+          <tr ${isMe ? 'style="background:rgba(56,189,248,0.18);"' : ''}>
             <td>${i + 1}</td>
-            <td><strong>${String(r.employeeCode || "").toUpperCase()}</strong></td>
+            <td><strong>${code}</strong>${isMe ? '<span class="me-badge">คุณ</span>' : ''}</td>
             <td>${String(r.department || "").toUpperCase()}</td>
             <td><strong>${Number(r.netTimeSec).toFixed(1)}s</strong></td>
+            <td>${r.collisions ?? 0}</td>
+            <td>${r.correctAnswers ?? 0}/5</td>
           </tr>
-        `).join("") || `<tr><td colspan="4">รอผู้เล่นคนแรกเข้าเส้นชัย</td></tr>`;
+        `;
+      }).join("") || `<tr><td colspan="6">รอผู้เล่นคนแรกเข้าเส้นชัย</td></tr>`;
+
+      if (ui.miniRankBody) {
+        ui.miniRankBody.innerHTML = latestRows.slice(0, 10).map((r, i) => {
+          const code = String(r.employeeCode || "").toUpperCase();
+          const isMe = currentCode && code === currentCode;
+          return `
+            <tr ${isMe ? 'style="background:rgba(56,189,248,0.18);"' : ''}>
+              <td>${i + 1}</td>
+              <td><strong>${code}</strong>${isMe ? '<span class="me-badge">คุณ</span>' : ''}</td>
+              <td>${String(r.department || "").toUpperCase()}</td>
+              <td><strong>${Number(r.netTimeSec).toFixed(1)}s</strong></td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="4">รอผู้เล่นคนแรกเข้าเส้นชัย</td></tr>`;
       }
     }
 
